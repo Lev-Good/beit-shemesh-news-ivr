@@ -4,7 +4,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function createProcessor({ yemot, gemini, tts, config }) {
   const jobs = new Map();
   function execute(callId, originalPath, opts = {}) {
-    const { previewDir = config.previewPath, promptPath = null, voice = null } = typeof opts === 'string' ? { previewDir: opts } : (opts || {});
+    const { previewDir = config.previewPath, promptPath = null, voice = null, phone = null } = typeof opts === 'string' ? { previewDir: opts } : (opts || {});
     const job = { callId, originalPath, status: 'processing', previewPath: null, result: null, error: null, attempts: 0, promise: null }; jobs.set(callId, job);
     job.promise = (async () => {
       for (let attempt = 0; attempt <= config.aiRetryCount; attempt++) {
@@ -15,7 +15,9 @@ function createProcessor({ yemot, gemini, tts, config }) {
           if (result.status === 'unprocessable') { job.status = 'unprocessable'; return job; }
           const spoken = await tts.synthesize(result.text, voice); const safeId = String(callId).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call'; const preview = `${previewDir || config.previewPath}/${safeId}.wav`;
           const uploadExt = config.ttsProvider === 'edge' ? 'mp3' : 'wav';
-          const uploaded = await yemot.uploadFile(preview, spoken, `${safeId}.${uploadExt}`);
+          const safePhone = String(phone || '').replace(/[^0-9A-Za-z]/g, '');
+          const uploadName = safePhone && safePhone.toLowerCase() !== 'unknown' ? `${safePhone}.${uploadExt}` : `${safeId}.${uploadExt}`;
+          const uploaded = await yemot.uploadFile(preview, spoken, uploadName);
           job.previewPath = preview; job.duration = Number(uploaded.duration); job.status = 'ready'; return job;
         } catch (error) { job.error = error; if (attempt < config.aiRetryCount) await sleep(config.aiRetryDelayMs); }
       }

@@ -14,7 +14,7 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCoold
     const promptKey = String(q.prompt || '').trim();
     const promptPath = PROMPT_FILES[promptKey] && config.promptsDir ? path.join(config.promptsDir, PROMPT_FILES[promptKey]) : null;
     const voice = q.voice ? String(q.voice).trim() : null;
-    const procOpts = { previewDir, promptPath, voice };
+    const procOpts = { previewDir, promptPath, voice, phone };
     const tzintukList = q.tzintukList ? String(q.tzintukList).trim() : '';
     const tzintukCallerId = q.tzintukCallerId ? String(q.tzintukCallerId).trim() : '';
     const triggerTzintuk = () => {

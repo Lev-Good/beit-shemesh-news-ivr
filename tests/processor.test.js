@@ -24,3 +24,12 @@ test('כשל AI ו-TTS מסומן failed אחרי מספר הניסיונות', 
   const job = processor.start('failure', 'archive.wav'); await job.promise;
   assert.equal(job.status, 'failed'); assert.equal(calls, 2);
 });
+
+test('כאשר מועבר מספר טלפון הוא משמש כשם הקובץ המועלה לימות', async () => {
+  const uploaded = []; const yemot = { async downloadFile() { return Buffer.from('audio'); }, async uploadFile(path, audio, filename) { uploaded.push({ path, filename }); return { duration: 3 }; } };
+  const processor = createProcessor({ yemot, gemini: { async rewrite() { return { status: 'ok', text: 'שלום', reason: '' }; } }, tts: { async synthesize(text) { return Buffer.from(text); } }, config });
+  const job = processor.start('call-2', 'archive.wav', { previewDir: '2/2/preview', phone: '052-1234567' }); await job.promise;
+  assert.equal(job.status, 'ready');
+  assert.equal(job.previewPath, '2/2/preview/call_2.wav');
+  assert.equal(uploaded[0].filename, '0521234567.wav');
+});

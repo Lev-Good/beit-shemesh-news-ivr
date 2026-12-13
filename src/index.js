@@ -11,6 +11,7 @@ const { createGemini } = require('./services/gemini');
 const { createGroqRewriter } = require('./services/groq');
 const { createTtsProvider } = require('./services/tts');
 const { RateLimiter } = require('./utils/rateLimiter');
+const { createPublishCooldown } = require('./utils/publishCooldown');
 const { createCleanup } = require('./utils/cleanup');
 
 function createApp({ config = loadConfig(), yemot, gemini, tts, logger = log } = {}) {
@@ -23,7 +24,8 @@ function createApp({ config = loadConfig(), yemot, gemini, tts, logger = log } =
   const processor = createProcessor({ yemot, gemini, tts, config });
   const publisher = createPublisher({ yemot, config });
   const rateLimiter = new RateLimiter({ perPhone: config.rateLimitPerPhoneHour, global: config.rateLimitGlobalPerHour });
-  const flow = createCallFlow({ yemot, processor, publisher, rateLimiter, config, logger });
+  const publishCooldown = createPublishCooldown({ yemot, cooldownMs: (config.publishCooldownHours ?? 24) * 3600000 });
+  const flow = createCallFlow({ yemot, processor, publisher, rateLimiter, publishCooldown, config, logger });
   const cleanup = createCleanup({ yemot, config, logger: error => logger('error', 'cleanup', error) });
   const app = express();
   app.use(express.urlencoded({ extended: true }));

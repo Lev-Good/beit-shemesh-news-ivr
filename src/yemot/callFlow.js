@@ -4,7 +4,7 @@ const { log } = require('../logger');
 
 const PROMPT_FILES = { rewrite: 'rewrite.txt', listeners: 'listeners.txt' };
 
-function createCallFlow({ yemot, processor, publisher, rateLimiter, config, logger = log }) {
+function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCooldown, config, logger = log }) {
   async function run(call, io, overrides = {}) {
     const callId = String(call.callId || call.id || ''); const phone = call.phone || 'unknown';
     const q = { ...(call.req?.query || {}), ...(overrides || {}) };
@@ -25,6 +25,13 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, config, logg
     let originalPath = null; let archivePath = null; let revision = 0;
     if (!callId) throw new Error('ApiCallId חסר');
     if (!rateLimiter.allow(phone)) { await io.rateLimited(); return { state: 'rate_limited' }; }
+    if (publishCooldown) {
+      const check = await publishCooldown.canPublish(publishDir, phone);
+      if (!check.allowed) {
+        await (io.publishCooldown ? io.publishCooldown(check) : io.rateLimited());
+        return { state: 'cooldown_limited', retryAfterMs: check.retryAfterMs };
+      }
+    }
     try {
       while (true) {
         originalPath = await io.record(config.maxRecordingSeconds);
@@ -48,7 +55,9 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, config, logg
           if (job.status === 'failed') {
             const choice = await io.aiFailure();
             if (choice === '1') {
-              const published = await publisher.publish(archivePath, callId, publishDir, { phone, text: '', archiveDir, archivePath }); triggerTzintuk(); await io.published(published); return { state: 'published_original', published, archivePath };
+              const published = await publisher.publish(archivePath, callId, publishDir, { phone, text: '', archiveDir, archivePath });
+              await publishCooldown?.recordPublish(publishDir, phone);
+              triggerTzintuk(); await io.published(published); return { state: 'published_original', published, archivePath };
             }
             if (choice === '2') { job = processor.start(callId, archivePath, procOpts); continue; }
             return { state: 'disconnected', archivePath };
@@ -57,6 +66,7 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, config, logg
             const choice = await io.preview(job.previewPath, job.result.text);
             if (choice === '1') {
               const published = await publisher.publish(job.previewPath, callId, publishDir, { phone, text: job.result?.text || '', archiveDir, archivePath });
+              await publishCooldown?.recordPublish(publishDir, phone);
               triggerTzintuk();
               await io.published(published); await processor.removePreview(callId);
               return { state: 'published', published, archivePath };
@@ -101,6 +111,7 @@ function createYemotIo(call, processor, config) {
     unprocessable: () => call.read([{ type: 'text', data: sanitizeForTTS('ההקלטה לא הייתה ברורה, אנא הקליטו מחדש') }], 'tap', { max_digits: 1, sec_wait: 1, allow_empty: true, empty_val: '0' }),
     noRecording: () => call.read([{ type: 'text', data: sanitizeForTTS('לא התקבלה הקלטה, אנא נסו שוב') }], 'tap', { max_digits: 1, sec_wait: 1, allow_empty: true, empty_val: '0' }),
     rateLimited: () => call.id_list_message([{ type: 'text', data: sanitizeForTTS('בוצעו יותר מדי ניסיונות, אנא נסו שוב מאוחר יותר') }]),
+    publishCooldown: () => call.id_list_message([{ type: 'text', data: sanitizeForTTS('כבר פרסמתם הודעה בעשרים וארבע השעות האחרונות, ניתן לפרסם שוב לאחר עשרים וארבע שעות מההודעה האחרונה') }]),
     published: () => call.id_list_message([{ type: 'text', data: sanitizeForTTS('ההודעה פורסמה בהצלחה') }]),
     error: () => call.id_list_message([{ type: 'text', data: sanitizeForTTS('אירעה תקלה זמנית, ההקלטה נשמרה בארכיון, אנא נסו שוב מאוחר יותר') }])
   };

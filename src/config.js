@@ -20,7 +20,7 @@ function loadConfig(env = process.env) {
     ttsProvider: get('TTS_PROVIDER', 'gemini'), geminiTtsModel: get('GEMINI_TTS_MODEL', 'gemini-3.8-flash-lite-tts'), geminiTtsVoice: get('GEMINI_TTS_VOICE', 'Charon'),
     edgeTtsVoice: get('EDGE_TTS_VOICE', 'he-IL-AvriNeural'), azureSpeechKey: get('AZURE_SPEECH_KEY', ''), azureSpeechRegion: get('AZURE_SPEECH_REGION', ''), azureTtsVoice: get('AZURE_TTS_VOICE', 'he-IL-AvriNeural'),
     maxRecordingSeconds: int('MAX_RECORDING_SECONDS', 120, 1, env), maxWaitSeconds: int('MAX_WAIT_SECONDS', 40, 1, env), aiRetryCount: int('AI_RETRY_COUNT', 2, 0, env), aiRetryDelayMs: int('AI_RETRY_DELAY_MS', 3000, 0, env),
-    yemotRetryCount: int('YEMOT_RETRY_COUNT', 3, 0, env), yemotRetryDelayMs: int('YEMOT_RETRY_DELAY_MS', 1000, 0, env), previewTtlHours: int('PREVIEW_TTL_HOURS', 24, 1, env), archiveRetentionDays: int('ARCHIVE_RETENTION_DAYS', 30, 1, env), rateLimitPerPhoneHour: int('RATE_LIMIT_PER_PHONE_HOUR', 10, 1, env), rateLimitGlobalPerHour: int('RATE_LIMIT_GLOBAL_PER_HOUR', 120, 1, env),
+    yemotRetryCount: int('YEMOT_RETRY_COUNT', 3, 0, env), yemotRetryDelayMs: int('YEMOT_RETRY_DELAY_MS', 1000, 0, env), previewTtlHours: int('PREVIEW_TTL_HOURS', 24, 1, env), archiveRetentionDays: int('ARCHIVE_RETENTION_DAYS', 30, 1, env), rateLimitPerPhoneHour: int('RATE_LIMIT_PER_PHONE_HOUR', 10, 1, env), rateLimitGlobalPerHour: int('RATE_LIMIT_GLOBAL_PER_HOUR', 120, 1, env), publishCooldownHours: int('PUBLISH_COOLDOWN_HOURS', 24, 0, env),
     promptPath: path.join(__dirname, '..', 'prompts', 'rewrite.txt'),
     promptsDir: path.join(__dirname, '..', 'prompts')
   };

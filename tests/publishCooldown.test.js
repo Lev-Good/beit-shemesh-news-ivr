@@ -81,21 +81,19 @@ test('זרימת שיחה: פרסום חוסם שיחה חוזרת תוך 24 ש�
     async error() {}
   });
 
-  // פרסום ראשון בשלוחת מנהלים (1) מצליח
+  // שלוחת מנהלים (0/0/6 -> 1) ללא enforceCooldown אינה מוגבלת ל-24 שעות
   const r1 = await flow.run({ callId: 'c1', phone: '0549998888' }, makeIo('1'));
   assert.equal(r1.state, 'published');
-  assert.equal(records, 1);
-
-  // ניסיון שני מאותו מספר בשלוחת מנהלים (1) נחסם לפני הקלטה
   const r2 = await flow.run({ callId: 'c2', phone: '0549998888' }, makeIo('1'));
-  assert.equal(r2.state, 'cooldown_limited');
-  assert.equal(cooldownMessages, 1);
-  assert.equal(records, 1);
+  assert.equal(r2.state, 'published');
+  assert.equal(cooldownMessages, 0);
+  assert.equal(records, 2);
 
-  // אותו מספר בבמת המאזינים (2/1) עדיין יכול לפרסם פעם אחת, ושיחה שנייה שם תיחסם
-  const r3 = await flow.run({ callId: 'c3', phone: '0549998888' }, makeIo('1'), { publish: '2/1', archive: '2/2/archive', preview: '2/2/preview' });
+  // במת המאזינים (2/2 -> 2/1) עם enforceCooldown חוסמת שיחה שנייה תוך 24 שעות
+  const r3 = await flow.run({ callId: 'c3', phone: '0549998888' }, makeIo('1'), { publish: '2/1', archive: '2/2/archive', preview: '2/2/preview', enforceCooldown: true });
   assert.equal(r3.state, 'published');
-  const r4 = await flow.run({ callId: 'c4', phone: '0549998888' }, makeIo('1'), { publish: '2/1', archive: '2/2/archive', preview: '2/2/preview' });
+  const r4 = await flow.run({ callId: 'c4', phone: '0549998888' }, makeIo('1'), { publish: '2/1', archive: '2/2/archive', preview: '2/2/preview', enforceCooldown: true });
   assert.equal(r4.state, 'cooldown_limited');
-  assert.equal(cooldownMessages, 2);
+  assert.equal(cooldownMessages, 1);
+  assert.equal(records, 3);
 });

@@ -47,7 +47,8 @@ function createApp({ config = loadConfig(), yemot, gemini, tts, logger = log } =
 
   const listenersOverrides = {
     publish: '2/1', archive: '2/2/archive', preview: '2/2/preview',
-    prompt: 'listeners', voice: 'Puck', tzintukList: '50', tzintukCallerId: '0775316147'
+    prompt: 'listeners', voice: 'Puck', tzintukList: '50', tzintukCallerId: '0775316147',
+    enforceCooldown: true
   };
   const listenersRouter = YemotRouter({ printLog: false, uncaughtErrorHandler: errorHandler });
   listenersRouter.get('/', async call => flow.run(call, createYemotIo(call, processor, config), listenersOverrides));

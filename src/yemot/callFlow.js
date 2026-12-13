@@ -22,10 +22,11 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCoold
         yemot.runTzintuk(tzintukList, tzintukCallerId).catch(err => logger('error', 'tzintuk', err, callId));
       }
     };
+    const enforceCooldown = Boolean(publishCooldown && (q.enforceCooldown === true || q.enforceCooldown === '1' || q.enforceCooldown === 'true'));
     let originalPath = null; let archivePath = null; let revision = 0;
     if (!callId) throw new Error('ApiCallId חסר');
     if (!rateLimiter.allow(phone)) { await io.rateLimited(); return { state: 'rate_limited' }; }
-    if (publishCooldown) {
+    if (enforceCooldown) {
       const check = await publishCooldown.canPublish(publishDir, phone);
       if (!check.allowed) {
         await (io.publishCooldown ? io.publishCooldown(check) : io.rateLimited());
@@ -56,7 +57,7 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCoold
             const choice = await io.aiFailure();
             if (choice === '1') {
               const published = await publisher.publish(archivePath, callId, publishDir, { phone, text: '', archiveDir, archivePath });
-              await publishCooldown?.recordPublish(publishDir, phone);
+              if (enforceCooldown) await publishCooldown.recordPublish(publishDir, phone);
               triggerTzintuk(); await io.published(published); return { state: 'published_original', published, archivePath };
             }
             if (choice === '2') { job = processor.start(callId, archivePath, procOpts); continue; }
@@ -66,7 +67,7 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCoold
             const choice = await io.preview(job.previewPath, job.result.text);
             if (choice === '1') {
               const published = await publisher.publish(job.previewPath, callId, publishDir, { phone, text: job.result?.text || '', archiveDir, archivePath });
-              await publishCooldown?.recordPublish(publishDir, phone);
+              if (enforceCooldown) await publishCooldown.recordPublish(publishDir, phone);
               triggerTzintuk();
               await io.published(published); await processor.removePreview(callId);
               return { state: 'published', published, archivePath };

@@ -13,7 +13,14 @@ function createProcessor({ yemot, gemini, tts, config }) {
           const audio = await yemot.downloadFile(originalPath); const result = await gemini.rewrite(audio, 'audio/wav', promptPath);
           job.result = result;
           if (result.status === 'unprocessable') { job.status = 'unprocessable'; return job; }
-          const spoken = await tts.synthesize(result.text, voice); const safeId = String(callId).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call'; const preview = `${previewDir || config.previewPath}/${safeId}.wav`;
+          const safeId = String(callId).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call';
+          const targetDir = previewDir || config.previewPath;
+          if (config.ttsProvider === 'yemot' && typeof yemot.uploadTextFile === 'function') {
+            const preview = `${targetDir}/${safeId}.tts`;
+            await yemot.uploadTextFile(preview, result.text);
+            job.previewPath = preview; job.duration = 0; job.status = 'ready'; return job;
+          }
+          const spoken = await tts.synthesize(result.text, voice); const preview = `${targetDir}/${safeId}.wav`;
           const uploadExt = config.ttsProvider === 'edge' ? 'mp3' : 'wav';
           const safePhone = String(phone || '').replace(/[^0-9A-Za-z]/g, '');
           const uploadName = safePhone && safePhone.toLowerCase() !== 'unknown' ? `${safePhone}.${uploadExt}` : `${safeId}.${uploadExt}`;

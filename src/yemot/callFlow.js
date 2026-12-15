@@ -93,7 +93,7 @@ function sanitizeForTTS(text) {
 }
 
 function toYemotFilePath(filePath) {
-  const clean = String(filePath || '').replace(/^\/+/, '').replace(/\.wav$/i, '').replace(/-/g, '_');
+  const clean = String(filePath || '').replace(/^\/+/, '').replace(/\.(?:wav|tts)$/i, '').replace(/-/g, '_');
   return `/${clean}`;
 }
 

@@ -41,3 +41,21 @@ test('הקובץ שחוזר מה-AI נושא את מספר הטלפון', async 
   const job = proc.start('abc', 'a.wav', { phone: '0521234567' }); await job.promise;
   assert.equal(job.previewPath, 'prev/0521234567_abc.wav'); assert.deepEqual(uploads, [['prev/0521234567_abc.wav', '0521234567.wav']]);
 });
+
+function fallbackCase(message, retries) {
+  const texts = []; let rewrites = 0; let voices = 0;
+  const yemot = { async downloadFile() { return Buffer.from('x'); }, async uploadFile() { throw new Error('לא אמור לקרות'); }, async uploadTextFile(p, text) { texts.push([p, text]); } };
+  const proc = createProcessor({ yemot, gemini: { async rewrite() { rewrites++; return { status: 'ok', text: 'הודעה', reason: '' }; } }, tts: { async synthesize() { voices++; throw new Error(message); } }, config: { ...config, aiRetryCount: retries, ttsProvider: 'gemini' } });
+  return { job: proc.start('abc', 'a.wav', { phone: '0521234567' }), texts, counts: () => [rewrites, voices] };
+}
+
+test('כשנגמרת מכסת הקול ההודעה מוקראת מיד בקול של ימות', async () => {
+  const c = fallbackCase('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}', 2); await c.job.promise;
+  assert.equal(c.job.status, 'ready'); assert.equal(c.job.previewPath, '0/0/6/preview/0521234567_abc.tts');
+  assert.deepEqual(c.texts, [['0/0/6/preview/0521234567_abc.tts', 'הודעה']]); assert.deepEqual(c.counts(), [1, 1]);
+});
+
+test('תקלת קול זמנית מנוסה שוב לפני המעבר לקול של ימות', async () => {
+  const c = fallbackCase('503 UNAVAILABLE', 1); await c.job.promise;
+  assert.equal(c.job.status, 'ready'); assert.deepEqual(c.counts(), [2, 2]);
+});

@@ -17,12 +17,22 @@ function createProcessor({ yemot, gemini, tts, config }) {
           const safeId = String(callId).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call';
           const previewName = withPhone(phone, safeId);
           const targetDir = previewDir || config.previewPath;
-          if (config.ttsProvider === 'yemot' && typeof yemot.uploadTextFile === 'function') {
+          const canUseYemotVoice = typeof yemot.uploadTextFile === 'function';
+          const readyWithYemotVoice = async () => {
             const preview = `${targetDir}/${previewName}.tts`;
             await yemot.uploadTextFile(preview, result.text);
             job.previewPath = preview; job.duration = 0; job.status = 'ready'; return job;
+          };
+          if (config.ttsProvider === 'yemot' && canUseYemotVoice) return await readyWithYemotVoice();
+          let spoken;
+          try { spoken = await tts.synthesize(result.text, voice); } catch (error) {
+            // A used-up daily quota will not recover on a retry, so the line's own voice reads the message instead.
+            const outOfQuota = /429|402|RESOURCE_EXHAUSTED|quota/i.test(`${error?.status || ''} ${error?.message || error}`);
+            if (!canUseYemotVoice || !(outOfQuota || attempt >= config.aiRetryCount)) throw error;
+            log('warn', 'tts_fallback', error, callId);
+            return await readyWithYemotVoice();
           }
-          const spoken = await tts.synthesize(result.text, voice); const preview = `${targetDir}/${previewName}.wav`;
+          const preview = `${targetDir}/${previewName}.wav`;
           const uploadExt = config.ttsProvider === 'edge' ? 'mp3' : 'wav';
           const safePhone = String(phone || '').replace(/[^0-9A-Za-z]/g, '');
           const uploadName = safePhone && safePhone.toLowerCase() !== 'unknown' ? `${safePhone}.${uploadExt}` : `${safeId}.${uploadExt}`;

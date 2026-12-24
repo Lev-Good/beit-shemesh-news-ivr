@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path');
 const { log } = require('../logger');
+const { withPhone } = require('../utils/phoneName');
 
 const PROMPT_FILES = { rewrite: 'rewrite.txt', listeners: 'listeners.txt' };
 
@@ -39,7 +40,7 @@ function createCallFlow({ yemot, processor, publisher, rateLimiter, publishCoold
         if (!originalPath) { await io.noRecording(); continue; }
         revision++;
         const safeId = callId.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call';
-        archivePath = `${archiveDir}/${safeId}_${revision}.wav`;
+        archivePath = `${archiveDir}/${withPhone(phone, safeId)}_${revision}.wav`;
         const ext = String(call.ApiExtension || call.values?.ApiExtension || '').replace(/^\/+|\/+$/g, '');
         const sourcePath = originalPath.includes('/') || !ext ? originalPath : `${ext}/${originalPath}`;
         await yemot.copyFile(sourcePath, archivePath);

@@ -1,5 +1,6 @@
 'use strict';
 const { log } = require('../logger');
+const { withPhone } = require('../utils/phoneName');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function createProcessor({ yemot, gemini, tts, config }) {
   const jobs = new Map();
@@ -14,13 +15,14 @@ function createProcessor({ yemot, gemini, tts, config }) {
           job.result = result;
           if (result.status === 'unprocessable') { job.status = 'unprocessable'; return job; }
           const safeId = String(callId).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 100) || 'call';
+          const previewName = withPhone(phone, safeId);
           const targetDir = previewDir || config.previewPath;
           if (config.ttsProvider === 'yemot' && typeof yemot.uploadTextFile === 'function') {
-            const preview = `${targetDir}/${safeId}.tts`;
+            const preview = `${targetDir}/${previewName}.tts`;
             await yemot.uploadTextFile(preview, result.text);
             job.previewPath = preview; job.duration = 0; job.status = 'ready'; return job;
           }
-          const spoken = await tts.synthesize(result.text, voice); const preview = `${targetDir}/${safeId}.wav`;
+          const spoken = await tts.synthesize(result.text, voice); const preview = `${targetDir}/${previewName}.wav`;
           const uploadExt = config.ttsProvider === 'edge' ? 'mp3' : 'wav';
           const safePhone = String(phone || '').replace(/[^0-9A-Za-z]/g, '');
           const uploadName = safePhone && safePhone.toLowerCase() !== 'unknown' ? `${safePhone}.${uploadExt}` : `${safeId}.${uploadExt}`;

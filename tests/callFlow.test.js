@@ -55,3 +55,8 @@ test('סניטציה ל-yemot-router2 מסירה תווים אסורים ב-TTS 
   assert.equal(sanitizeForTTS('שלום. "חדשות" בית-שמש & עוד|דבר'), 'שלום חדשות בית שמש עוד דבר');
   assert.equal(toYemotFilePath('0/0/6/preview/call-123.wav'), '/0/0/6/preview/call_123');
 });
+
+test('הקלטת המקור בארכיון נושאת את מספר הטלפון', async () => {
+  const { flow, io, state } = setup(); await flow.run({ callId: 'abc', phone: '0521234567' }, io);
+  assert.equal(state.archived[0][1], 'archive/0521234567_abc_1.wav');
+});

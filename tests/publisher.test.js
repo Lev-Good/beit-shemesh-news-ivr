@@ -31,5 +31,15 @@ test('פרסום מתעד ב-publish_log.txt ומשנה את שם קובץ הא�
   const res = await publisher.publish('2/2/preview/abc.wav', 'abc', '2/1', { phone: '0521234567', text: 'הודעה לדוגמה', archiveDir: '2/2/archive', archivePath: '2/2/archive/abc_1.wav' });
   assert.equal(res.number, 5);
   assert.deepEqual(moved, [['2/2/archive/abc_1.wav', '2/2/archive/005_0521234567.wav']]);
-  assert.match(logs['2/1/publish_log.txt'], /קובץ: 005\.wav \| טלפון: 0521234567 \| טקסט: "הודעה לדוגמה"\r\nשורה ישנה/);
+  assert.match(logs['2/1/publish_log.txt'], /קובץ: 005_0521234567\.wav \| טלפון: 0521234567 \| טקסט: "הודעה לדוגמה"\r\nשורה ישנה/);
+});
+
+test('מספר הטלפון נכנס לשם הקובץ שמתפרסם, והמספור ממשיך גם מקבצים כאלה', async () => {
+  const files = [{ name: '1363.wav' }, { name: 'M1006.wav' }]; const copied = [];
+  const yemot = { async getIVR2Dir() { return { files: [...files] }; }, async copyFile(from, to) { copied.push(to); files.push({ name: to.split('/').at(-1) }); } };
+  const publisher = createPublisher({ yemot, config: { publishPath: '2/1', publishOrderMode: 'highest_first' } });
+  await publisher.publish('p.wav', 'c1', '2/1', { phone: '055-6718613' });
+  await publisher.publish('p.wav', 'c2', '2/1', { phone: 'unknown' });
+  await publisher.publish('p.wav', 'c3', '2/1', { phone: '029910937' });
+  assert.deepEqual(copied, ['2/1/1364_0556718613.wav', '2/1/1365.wav', '2/1/1366_029910937.wav']);
 });

@@ -1,7 +1,8 @@
 'use strict';
 const { Mutex } = require('../utils/mutex');
+const { phoneForFileName } = require('../utils/phoneName');
 const publishMutex = new Mutex();
-function numericWavs(files = []) { return files.map(file => ({ file, match: String(file.name || file.what || '').match(/(?:^|\/)(\d+)\.(wav|tts)$/i) })).filter(x => x.match).map(x => ({ ...x, number: Number(x.match[1]), ext: x.match[2].toLowerCase() })); }
+function numericWavs(files = []) { return files.map(file => ({ file, match: String(file.name || file.what || '').match(/(?:^|\/)(\d+)(_\d+)?\.(wav|tts)$/i) })).filter(x => x.match).map(x => ({ ...x, number: Number(x.match[1]), suffix: x.match[2] || '', ext: x.match[3].toLowerCase() })); }
 function pad(n) { return String(n).padStart(3, '0'); }
 function formatIsraelTime(date = new Date()) {
   try {
@@ -14,7 +15,7 @@ function formatIsraelTime(date = new Date()) {
 }
 
 async function recordPublishAudit({ yemot, targetDir, number, meta = {} }) {
-  const fileName = `${pad(number)}.${meta.ext || 'wav'}`;
+  const fileName = meta.fileName || `${pad(number)}.${meta.ext || 'wav'}`;
   const phoneRaw = String(meta.phone || 'unknown').trim();
   const safePhone = phoneRaw.replace(/[^0-9A-Za-z]/g, '') || 'unknown';
   const cleanText = meta.text ? String(meta.text).replace(/[\r\n]+/g, ' ').trim() : '(הקלטה מקורית)';
@@ -42,18 +43,19 @@ function createPublisher({ yemot, config, mutex = publishMutex }) {
     const targetDir = publishPath || config.publishPath;
     const sourceExt = /\.tts$/i.test(String(source || '')) ? 'tts' : 'wav';
     const dir = await yemot.getIVR2Dir(targetDir); const files = numericWavs(dir.files);
+    const phone = phoneForFileName(meta?.phone); const phoneSuffix = phone ? `_${phone}` : '';
     let published;
     if (config.publishOrderMode === 'shift_to_zero') {
-      for (const { number, file, ext } of files.sort((a, b) => b.number - a.number)) {
+      for (const { number, file, suffix, ext } of files.sort((a, b) => b.number - a.number)) {
         const from = file.what ? file.what.replace(/^ivr2:/, '') : `${targetDir}/${file.name}`;
-        await yemot.moveFile(from, `${targetDir}/${pad(number + 1)}.${ext || 'wav'}`);
+        await yemot.moveFile(from, `${targetDir}/${pad(number + 1)}${suffix}.${ext || 'wav'}`);
       }
-      const name = `${targetDir}/000.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number: 0, callId };
+      const name = `${targetDir}/000${phoneSuffix}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number: 0, callId };
     } else {
       const number = files.reduce((max, x) => Math.max(max, x.number), -1) + 1;
-      const name = `${targetDir}/${pad(number)}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number, callId };
+      const name = `${targetDir}/${pad(number)}${phoneSuffix}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number, callId };
     }
-    if (meta) await recordPublishAudit({ yemot, targetDir, number: published.number, meta: { ...meta, ext: sourceExt } });
+    if (meta) await recordPublishAudit({ yemot, targetDir, number: published.number, meta: { ...meta, ext: sourceExt, fileName: published.path.split('/').at(-1) } });
     return published;
   }) };
 }

@@ -30,6 +30,14 @@ test('כאשר מועבר מספר טלפון הוא משמש כשם הקובץ 
   const processor = createProcessor({ yemot, gemini: { async rewrite() { return { status: 'ok', text: 'שלום', reason: '' }; } }, tts: { async synthesize(text) { return Buffer.from(text); } }, config });
   const job = processor.start('call-2', 'archive.wav', { previewDir: '2/2/preview', phone: '052-1234567' }); await job.promise;
   assert.equal(job.status, 'ready');
-  assert.equal(job.previewPath, '2/2/preview/call_2.wav');
+  assert.equal(job.previewPath, '2/2/preview/0521234567_call_2.wav');
   assert.equal(uploaded[0].filename, '0521234567.wav');
+});
+
+test('הקובץ שחוזר מה-AI נושא את מספר הטלפון', async () => {
+  const uploads = [];
+  const yemot = { async downloadFile() { return Buffer.from('x'); }, async uploadFile(p, b, n) { uploads.push([p, n]); return { duration: 3 }; } };
+  const proc = require('../src/services/processor').createProcessor({ yemot, gemini: { async rewrite() { return { status: 'ok', text: 'טקסט', reason: '' }; } }, tts: { async synthesize() { return Buffer.from('y'); } }, config: { previewPath: 'prev', aiRetryCount: 0, aiRetryDelayMs: 0, ttsProvider: 'gemini' } });
+  const job = proc.start('abc', 'a.wav', { phone: '0521234567' }); await job.promise;
+  assert.equal(job.previewPath, 'prev/0521234567_abc.wav'); assert.deepEqual(uploads, [['prev/0521234567_abc.wav', '0521234567.wav']]);
 });

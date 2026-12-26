@@ -1,6 +1,5 @@
 'use strict';
 const { Mutex } = require('../utils/mutex');
-const { phoneForFileName } = require('../utils/phoneName');
 const publishMutex = new Mutex();
 function numericWavs(files = []) { return files.map(file => ({ file, match: String(file.name || file.what || '').match(/(?:^|\/)(\d+)(_\d+)?\.(wav|tts)$/i) })).filter(x => x.match).map(x => ({ ...x, number: Number(x.match[1]), suffix: x.match[2] || '', ext: x.match[3].toLowerCase() })); }
 function pad(n) { return String(n).padStart(3, '0'); }
@@ -43,17 +42,17 @@ function createPublisher({ yemot, config, mutex = publishMutex }) {
     const targetDir = publishPath || config.publishPath;
     const sourceExt = /\.tts$/i.test(String(source || '')) ? 'tts' : 'wav';
     const dir = await yemot.getIVR2Dir(targetDir); const files = numericWavs(dir.files);
-    const phone = phoneForFileName(meta?.phone); const phoneSuffix = phone ? `_${phone}` : '';
+    // Digits only: Yemot never plays a file whose name has anything after the number. The phone is kept in publish_log.txt and in the archive.
     let published;
     if (config.publishOrderMode === 'shift_to_zero') {
       for (const { number, file, suffix, ext } of files.sort((a, b) => b.number - a.number)) {
         const from = file.what ? file.what.replace(/^ivr2:/, '') : `${targetDir}/${file.name}`;
         await yemot.moveFile(from, `${targetDir}/${pad(number + 1)}${suffix}.${ext || 'wav'}`);
       }
-      const name = `${targetDir}/000${phoneSuffix}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number: 0, callId };
+      const name = `${targetDir}/000.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number: 0, callId };
     } else {
       const number = files.reduce((max, x) => Math.max(max, x.number), -1) + 1;
-      const name = `${targetDir}/${pad(number)}${phoneSuffix}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number, callId };
+      const name = `${targetDir}/${pad(number)}.${sourceExt}`; await yemot.copyFile(source, name); published = { path: name, number, callId };
     }
     if (meta) await recordPublishAudit({ yemot, targetDir, number: published.number, meta: { ...meta, ext: sourceExt, fileName: published.path.split('/').at(-1) } });
     return published;
